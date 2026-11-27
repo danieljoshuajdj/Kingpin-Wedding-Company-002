@@ -128,6 +128,7 @@ button,input,textarea{font:inherit;color:inherit}button,a{-webkit-tap-highlight-
  .cover-presents{top:12%}
  .cover-presents strong{font-size:20px;letter-spacing:.1em}
  .cover-presents span{font-size:17px;margin-top:4px}
+ .cover-title{top:calc(12% + 82px)}
  .brand-footer{grid-template-columns:1fr;text-align:center;gap:26px;padding:40px 0}
  .kp-brand{padding-left:0}
  .kp-name{justify-content:center;font-size:15px;letter-spacing:.09em}
@@ -149,16 +150,31 @@ button,input,textarea{font:inherit;color:inherit}button,a{-webkit-tap-highlight-
  .cover-title{top:17%;font-size:24px}
 }
 
+
+/* iOS Safari keeps the poster frame when a video is blended/masked. */
+@supports (-webkit-touch-callout: none){
+ .opening-video{-webkit-mask-image:none;mask-image:none;mix-blend-mode:normal}
+}
+
+
+/* Touch devices have no real hover: never leave images desaturated/darkened. */
+@media (hover: none), (pointer: coarse){
+ .portrait img,.story-photo img,.gallery-grid figure img{filter:none!important}
+ .portrait:hover img,.story-visual:hover .story-photo img,.gallery-grid figure:hover img{filter:none!important;transform:none!important}
+}
+
+
+/* Centre the inline SVG in the circular control (removes line-box descender). */
+.music-toggle #music-icon{display:flex;align-items:center;justify-content:center;width:100%;height:100%;line-height:0}
+.music-toggle svg{display:block;width:20px;height:20px}
+
 </style>
 </head>
 <body class="gated">
 <!-- Wedding invitation; custom rose / ivory / antique gold stationery. The user's package and motion brief take precedence over company landing-page recipes. -->
 <div class="cover" id="cover" aria-labelledby="cover-title">
  <div class="cover-topline"><div class="cover-monogram"><span data-initial="couple.groom.shortName"></span><span class="amp" data-amp>&amp;</span><span data-initial="couple.bride.shortName"></span></div><p class="cover-top eyebrow">A wedding invitation</p><p class="cover-date" id="cover-date"></p></div>
- <p class="cover-presents">
- <strong>KINGPIN WEDDING COMPANY</strong>
- <!-- <span>presents</span> -->
-</p>
+ <p class="cover-presents"><strong>KINGPIN WEDDING COMPANY</strong><span>presents</span></p>
  <h2 id="cover-title" class="cover-title">An invitation to <em>forever.</em></h2>
  <p class="cover-brand"><span class="brand-arrow brand-arrow-left" aria-hidden="true">&#10148;</span><span>KINGPIN WEDDING COMPANY</span><span class="brand-arrow" aria-hidden="true">&#10148;</span></p>
  <button type="button" class="envelope-trigger" id="open-invitation" aria-label="Open the wedding invitation"><span class="open-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="m3 6 9 7 9-7"/></svg>Unseal the invitation</span></button>
@@ -168,9 +184,9 @@ button,input,textarea{font:inherit;color:inherit}button,a{-webkit-tap-highlight-
 <a class="skip-link" href="#couple">Skip to the invitation</a>
 <header class="hero no-photo" id="top">
  <img id="hero-photo" class="hero-photo" alt="" width="1440" height="960" hidden>
- <video id="hero-video" class="hero-video" muted playsinline preload="metadata" loop hidden></video>
+ <video id="hero-video" class="hero-video" muted playsinline webkit-playsinline preload="metadata" loop hidden></video>
  <div class="cinema-curtains" aria-hidden="true"><i></i><i></i></div>
- <video id="opening-video" class="opening-video" src="assets/video/envelope-opening.mp4" poster="assets/images/envelope-poster.webp" width="1080" height="1920" muted playsinline preload="metadata" aria-hidden="true" disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback"></video>
+ <video id="opening-video" class="opening-video" src="assets/video/envelope-opening.mp4" poster="assets/images/envelope-poster.webp" width="1080" height="1920" muted playsinline webkit-playsinline preload="auto" aria-hidden="true" disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback"></video>
  <div class="hero-scrim"></div>
  <img class="hero-medallion" src="assets/images/garden-medallion.svg" width="360" height="360" alt="">
  <div class="petals" aria-hidden="true"><i class="petal"></i><i class="petal"></i><i class="petal"></i><i class="petal"></i><i class="petal"></i><i class="petal"></i></div>
@@ -849,7 +865,8 @@ function watchIntroFrames(){
 function playOpeningVideo(){
  var video=document.getElementById('opening-video');
  if(!video||state.intro.failed||reducedMotion.matches){finishIntro();return;}
- video.muted=true;video.defaultPlaybackRate=2.3;video.playbackRate=2.3;
+ video.muted=true;video.defaultMuted=true;
+ if(video.readyState===0)video.load();
  try{var play=video.play();if(play&&play.catch)play.catch(function(error){if(document.hidden&&error&&error.name==='AbortError')return;finishIntro();});}catch(e){finishIntro();return;}
  armIntroWatchdog();cancelAnimationFrame(state.intro.frame);state.intro.frame=requestAnimationFrame(watchIntroFrames);
 }
@@ -857,12 +874,14 @@ function setupOpeningScene(){
  var video=document.getElementById('opening-video'),content=document.getElementById('hero-content');
  content.inert=true;content.setAttribute('aria-hidden','true');
  if(!video){state.intro.failed=true;return;}
- video.muted=true;video.loop=false;video.playsInline=true;
+ video.muted=true;video.defaultMuted=true;video.loop=false;video.playsInline=true;video.preload='auto';
+ video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
  video.addEventListener('loadedmetadata',function(){video.defaultPlaybackRate=2.3;video.playbackRate=2.3;updateIntroFrame();});
  video.addEventListener('timeupdate',updateIntroFrame);
  video.addEventListener('ended',finishIntro);
  video.addEventListener('error',function(){state.intro.failed=true;if(state.opened)finishIntro();});
- video.addEventListener('playing',armIntroWatchdog);
+ video.addEventListener('playing',function(){if(video.hasAttribute('poster'))video.removeAttribute('poster');armIntroWatchdog();});
+ video.addEventListener('canplay',function(){if(state.opened&&state.intro.phase==='running'&&video.paused){var retry=video.play();if(retry&&retry.catch)retry.catch(function(){});}});
 }
 function openInvitation(){
  if(state.opened)return;
@@ -882,7 +901,7 @@ function render(rawData){
  var count=0;['groom','bride'].forEach(function(side){var show=has(data.couple[side].name);document.getElementById(side+'-card').hidden=!show;if(show)count++;var portrait=document.querySelector('#'+side+'-card .portrait');portrait.classList.toggle('demo-'+side,state.isDemo&&data.couple[side].photo==='assets/images/portraits.webp');});
  document.getElementById('couple-grid').classList.toggle('single-person',count===1);showSection('couple',state.features.couple&&count>0);document.querySelectorAll('[data-amp]').forEach(function(el){el.hidden=count<2;});
  renderEvents(data);renderStory(data);renderCountdown(data);renderGallery(data);renderHero(data);renderVideo(data);setupMusic(data);observeReveals();
- document.getElementById('photo-credit').hidden=!state.isDemo;
+ var credit=document.getElementById('photo-credit');if(credit)credit.hidden=!state.isDemo;
  var first=['couple','events','story','countdown','gallery'].find(function(name){return !section(name).hidden;})||'closing';document.getElementById('scroll-cue').href='#'+first;
  var names=[text(data.couple.groom.name),text(data.couple.bride.name)].filter(has).join(' & ');document.title=(names?names+' · ':'')+'Wedding invitation';return data;
 }
